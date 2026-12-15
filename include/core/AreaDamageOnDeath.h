@@ -27,7 +27,9 @@ public:
     void apply(Board& board, const Vector2D& position, int team) const override {
         for (const auto& entity : board.getEntities()) {
             if (entity->team == team || !entity->isAlive() || !entity->takesAreaDamage()) continue;
-            if (position.distanceTo(entity->position) > radius) continue;
+            // Patch 0093 (CR_P0088=areasize): to the body's surface.
+            const float reach = radius + (P0088::areaSize() ? CombatEntity::effectiveRadiusOf(*entity) : 0.0f);
+            if (position.distanceTo(entity->position) > reach) continue;
             entity->takeDamage(damage);
             if (onHit) {
                 if (auto combatTarget = std::dynamic_pointer_cast<CombatEntity>(entity)) {

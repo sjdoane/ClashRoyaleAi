@@ -724,7 +724,10 @@ private:
         // bomb drops only if shot down before bombing; here it always does.
         add(troop(45, "Balloon", 5.0f, Archetype::MeleeBuildingTargeter, 1676, SPEED_MEDIUM, 0.1f, 640, 20, 'a')
             .withFlying()
-            .withDeathEffect(std::make_shared<AreaDamageOnDeath>(1.5f, 240)).withSightRange(7.7f));
+            // Patch 0093 (CR_P0088=balloonfuse): the bomb lands 3.0 s after the death (E24, E25).
+            .withDeathEffect(P0088::balloonFuse()
+                ? std::shared_ptr<IDeathEffect>(std::make_shared<DelayedAreaDamageOnDeath>(1.5f, 240, P0088::BALLOON_FUSE_TICKS, 0.0f, 45, "Balloon Bomb"))
+                : std::shared_ptr<IDeathEffect>(std::make_shared<AreaDamageOnDeath>(1.5f, 240))).withSightRange(7.7f));
 
         // === Ranged building targeter ===
         add(troop(18, "Royal Giant", 6.0f, Archetype::RangedBuildingTargeter, 3164, SPEED_SLOW, 5.0f, 307, 18, 'Y').withSightRange(7.5f));
@@ -1167,7 +1170,7 @@ private:
         // ground is not modelled.
         add(spell(105, "Vines", 3.0f, 2.5f, 153, 8, '+').withRepeats(2, 10) /* audit 0003: wiki Vines, level 11: 153 x2 over 2 s */
             .withSpellTopHpTargets(3).withCrownTowerDamage(39) /* audit 0003: wiki Vines, level 11 */);
-        add(spell(106, "Tornado", 3.0f, 5.5f, 84, 8, '_')
+        add(spell(106, "Tornado", 3.0f, 5.5f, 84, P0088::tornadoNow() ? P0088::TORNADO_DELAY_TICKS_0093 : 8 /* patch 0093 tornadonow */, '_')
             .withKnockback(-1.5f).withCrownTowerDamage(29) /* audit 0003: wiki Tornado, level 11 */); // negative: pulls toward the centre
         // Freeze: the source's damage field is treated as vestigial; the card
         // is a 4 s full stun and no damage.
@@ -1910,7 +1913,7 @@ private:
             // 204 landing damage. The landing radius is not on the wiki (2.0
             // assumed); she does not pause during the delay here.
             .withHeroAbility(3.0f, 0, std::make_shared<SpawnOnAbility>(heroMusketeerTurretStats(),
-                3.0f, 10, 204, 2.0f), 1));
+                3.0f, P0088::turretThrow() ? P0088::TURRET_THROW_TICKS_0093 : 10 /* patch 0093 turretthrow */, 204, 2.0f), 1));
 
         // Hero Goblins (base: id 4). "Banner Brigade" (1 elixir, one use,
         // within 7 s of the last goblin dying): a fresh squad at the death
@@ -2012,7 +2015,10 @@ private:
         // radius 1.5 and a 0.5 s fall are assumed.
         add(troop(181, "Hero Balloon", 5.0f, Archetype::MeleeBuildingTargeter, 1676, SPEED_MEDIUM, 0.1f, 640, 20, 'a')
             .withFlying()
-            .withDeathEffect(std::make_shared<AreaDamageOnDeath>(1.5f, 240)).withSightRange(7.7f)
+            // Patch 0093 (CR_P0088=balloonfuse): the bomb lands 3.0 s after the death (E24, E25).
+            .withDeathEffect(P0088::balloonFuse()
+                ? std::shared_ptr<IDeathEffect>(std::make_shared<DelayedAreaDamageOnDeath>(1.5f, 240, P0088::BALLOON_FUSE_TICKS, 0.0f, 181, "Balloon Bomb"))
+                : std::shared_ptr<IDeathEffect>(std::make_shared<AreaDamageOnDeath>(1.5f, 240))).withSightRange(7.7f)
             .withHeroAbility(2.0f, 0, std::make_shared<HeroBalloonCadetEffect>(heroBalloonSkeletrooperStats(),
                 6.5f, 1.5f, 263, 27.0f / 263.0f, 5), 1));
 

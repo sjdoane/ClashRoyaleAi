@@ -165,6 +165,20 @@ public:
     int rollDirY = 0;         // +1 for team 0, -1 for team 1
     Vector2D rollOrigin{0.0f, 0.0f};
     std::vector<int> sweptIds;
+    // Patch 0093 (CR_P0088=evobarrage): one volley of several shells. Empty =
+    // the single disc at `position`. A unit inside several shells is hit once,
+    // pushed from the nearest one.
+    std::vector<Vector2D> volleyCentres;
+    const Vector2D& nearestCentre(const Vector2D& p) const {
+        if (volleyCentres.empty()) return position;
+        size_t best = 0;
+        float bd = volleyCentres[0].distanceTo(p);
+        for (size_t i = 1; i < volleyCentres.size(); ++i) {
+            const float d = volleyCentres[i].distanceTo(p);
+            if (d < bd) { bd = d; best = i; }
+        }
+        return volleyCentres[best];
+    }
 
     bool isRolling() const { return rollRange > 0.0f; }
 
@@ -211,7 +225,7 @@ public:
             bool teamMatches = alliesOnly ? (entity->team == this->team) : (entity->team != this->team);
             if (entity->isAlive() && entity->takesAreaDamage() && teamMatches && entity->id != this->id
                 && (!groundOnly || !(entity->isFlying || entity->jumpingNow))
-                && position.distanceTo(entity->position) <= radius + CombatEntity::effectiveRadiusOf(*entity)) {
+                && nearestCentre(entity->position).distanceTo(entity->position) <= radius + CombatEntity::effectiveRadiusOf(*entity)) {
                 candidates.push_back(entity);
             }
         }
@@ -248,7 +262,7 @@ public:
             entity->takeDamage(dealt);
             if (knockback != 0.0f && attractTicksLeft <= 0) {
                 if (knockback > 0.0f) {
-                    pushAway(*entity, position, knockback);
+                    pushAway(*entity, nearestCentre(entity->position), knockback);
                 } else {
                     pullToward(*entity, position, -knockback);
                 }
@@ -332,10 +346,57 @@ private:
         return std::find(sweptIds.begin(), sweptIds.end(), entityId) != sweptIds.end();
     }
 
+    // Patch 0093 (CR_P0088=logreal): The Log in REAL rows. The 1.2 body is
+    // centred on the cast point; its centre travels rollRange real rows at
+    // LOG_REAL_SPEED real rows a tick. rollTravelled is the centre's travel.
+    // `position` is still the leading edge, in engine rows.
+    void updateRollReal(Board& board) {
+        rollTravelled += P0088::LOG_REAL_SPEED;
+        if (rollTravelled > rollRange) rollTravelled = rollRange;
+        const float half = P0088::LOG_REAL_HALF_DEPTH;
+        const float dir = static_cast<float>(rollDirY);
+        const float originR = ArenaLayout::realRow(rollOrigin.y);
+        position.y = ArenaLayout::engineRowOfReal(originR + dir * (rollTravelled + half));
+        const float halfWidth = rollWidth * 0.5f;
+        for (const auto& entity : board.getEntities()) {
+            if (!entity->isAlive() || !entity->takesAreaDamage()) continue;
+            if (entity->team == this->team || entity->id == this->id) continue;
+            if (groundOnly && (entity->isFlying || entity->jumpingNow)) continue;
+            if (alreadySwept(entity->id)) continue;
+            const float r = CombatEntity::effectiveRadiusOf(*entity);
+            const float dx = entity->position.x - rollOrigin.x;
+            const float dy = (ArenaLayout::realRow(entity->position.y) - originR) * dir;
+            if (std::fabs(dx) > halfWidth + r) continue;
+            if (dy - r > rollTravelled + half) continue;        // not reached by the leading edge
+            if (dy + r < rollTravelled - half) continue;        // behind the trailing edge
+            sweptIds.push_back(entity->id);
+            const int dealt = entity->isTower() ? towerDamage(damage) : damage;
+            entity->takeDamage(dealt);
+            board.statsEvents.notifyDamageDealt(
+                { id, team, cardId, entity->id, entity->cardId, entity->team, dealt, board.currentTick, entity->isTower() });
+            if (rollKnockback > 0.0f) {
+                float lateral = (halfWidth > 0.0f) ? (dx / halfWidth) : 0.0f;
+                if (lateral > 1.0f) lateral = 1.0f;
+                if (lateral < -1.0f) lateral = -1.0f;
+                const float forward = 1.0f - std::fabs(lateral);
+                pushAlong(*entity, lateral, forward * dir, rollKnockback);
+            }
+            if (onHit) {
+                auto combatTarget = std::dynamic_pointer_cast<CombatEntity>(entity);
+                if (combatTarget) onHit->apply(combatTarget);
+            }
+        }
+        if (rollTravelled >= rollRange) {
+            if (spawnOnDetonate) spawnOnDetonate->apply(board, position, team);
+            hp = 0;
+        }
+    }
+
     // One tick of a rolling sweep: advance, damage whatever the corridor newly
     // reached, and throw each victim in a direction set by where across the
     // corridor it was caught.
     void updateRoll(Board& board) {
+        if (P0088::logReal() && cardId == 33) { updateRollReal(board); return; }   // patch 0093 logreal
         rollTravelled += rollSpeed;
         if (rollTravelled > rollRange) rollTravelled = rollRange;
         // The position tracks the leading edge, which is what the replay

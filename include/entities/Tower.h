@@ -9,6 +9,7 @@ public:
         float attackRange, int damage, int attackCooldown, char symbol)
         : Building(id, x, y, hp, team, symbol, attackRange, damage, attackCooldown, -1) {
         targetsAir = true; // every tower defends against air
+        realReach = P0088::towerReach();   // patch 0093 towerreach
         // Fallback for towers built outside GameManager (tests): sight never
         // below attack range. GameManager sets the sourced values afterwards.
         sightRange = attackRange;

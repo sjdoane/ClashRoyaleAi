@@ -211,6 +211,27 @@ inline void spawnDeployEffect(const CardStats& stats, float x, float y, int team
     std::vector<Vector2D> offsets = stats.spawnEffectOffsets;
     if (offsets.empty()) offsets.push_back(Vector2D{ 0.0f, 0.0f });
     const float forward = (team == 0) ? 1.0f : -1.0f;
+    // Patch 0093 (CR_P0088=evobarrage): the evolved Cannon's barrage (E03,
+    // E44): one volley 13 ticks after the Cannon, on an arena-centred layout
+    // (4 shells 3 rows ahead, 5 shells 9 rows ahead); a unit is hit once.
+    if (P0088::evoBarrage() && stats.name == "Cannon" && offsets.size() == 9) {
+        static const float NEAR_X[4] = { 1.1f, 6.0f, 10.9f, 15.9f };
+        static const float FAR_X[5] = { 0.6f, 4.6f, 8.5f, 12.4f, 16.4f };
+        std::vector<Vector2D> centres;
+        const float hmax = static_cast<float>(ArenaLayout::HEIGHT - 1);
+        for (float cx : NEAR_X) centres.push_back(Vector2D{ cx, std::clamp(y + forward * 3.0f, 0.0f, hmax) });
+        for (float cx : FAR_X) centres.push_back(Vector2D{ cx, std::clamp(y + forward * 9.0f, 0.0f, hmax) });
+        auto effect = std::make_shared<AreaSpell>(
+            board.allocateId(), centres[0].x, centres[0].y, team, stats.spawnEffectRadius, stats.spawnEffectDamage,
+            P0088::EVO_BARRAGE_DELAY_TICKS, stats.symbol, stats.spawnEffectOnHit, false, 1, 0, false, 1.0f, 0,
+            stats.spawnEffectKnockback);
+        effect->name = stats.name;
+        effect->cardId = stats.id;
+        effect->crownTowerDamage = stats.spawnEffectCrownTowerDamage;
+        effect->volleyCentres = centres;
+        board.addEntity(effect);
+        return;
+    }
     for (const auto& o : offsets) {
         const float ex = std::clamp(x + o.x, 0.0f, static_cast<float>(ArenaLayout::WIDTH - 1));
         const float ey = std::clamp(y + forward * o.y, 0.0f, static_cast<float>(ArenaLayout::HEIGHT - 1));

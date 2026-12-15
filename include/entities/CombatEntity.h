@@ -274,6 +274,17 @@ public:
     // down hideAfterIdleTicks after the last one left. Uses the invisibility
     // state above (CardStats::withHidesWhenIdle sets both).
     bool hidesWhenIdle = false;
+    // Patch 0093 (CR_P0088=towerreach): this unit (a Crown Tower) measures
+    // acquisition, range and sight in real rows (ArenaLayout::realRow).
+    bool realReach = false;
+    float ruleDist(const Vector2D& p) const {
+        if (realReach) {
+            const float dx = p.x - position.x;
+            const float dy = ArenaLayout::realRow(p.y) - ArenaLayout::realRow(position.y);
+            return std::sqrt(dx * dx + dy * dy);
+        }
+        return position.distanceTo(p);
+    }
     int hideAfterIdleTicks = 0;
 
     // Periodic effects while alive (Witch, Night Witch, Furnace, huts,
@@ -980,7 +991,7 @@ public:
         if (!target && jumpLock) target = resolveCurrentTarget(board);
         if (!target) {
             target = stunned ? nullptr : resolveCurrentTarget(board);
-            if (target && position.distanceTo(target->position) > effectiveRangeTo(target)) {
+            if (target && ruleDist(target->position) > effectiveRangeTo(target)) {
                 target = nullptr;
             }
             if (!target) {
@@ -992,7 +1003,7 @@ public:
         // its sight, stunned or not. findTarget also returns the lane
         // objective when nothing is in sight, hence the distance test.
         if (hidesWhenIdle && target
-            && position.distanceTo(target->position) <= effectiveSightTo(target)) {
+            && ruleDist(target->position) <= effectiveSightTo(target)) {
             visibleTicksRemaining = hideAfterIdleTicks;
         }
 
@@ -1022,7 +1033,7 @@ public:
                 ticksOnTarget++;
             }
 
-            float dist = position.distanceTo(target->position);
+            float dist = ruleDist(target->position);
             float effectiveAttackRange = effectiveRangeTo(target);
 
             // Patch 0091 bushpop (P0088.h): the Suspicious Bush deals no damage;
@@ -1339,7 +1350,7 @@ protected:
         const float myRadius = ownEffectiveRadius();   // loop invariant
         for (const auto& entity : board.getEntities()) {
             if (!isValidTarget(entity)) continue;
-            float dist = position.distanceTo(entity->position);
+            float dist = ruleDist(entity->position);
             if (entity->isTower() && dist < minTowerDistance) {
                 minTowerDistance = dist;
                 closestTower = entity;
@@ -1518,7 +1529,10 @@ inline void applySplashDamage(Board& board, const Vector2D& origin, float radius
         if (entity->id == excludeId) continue; // already hit as the primary target
         if (entity->team == attackerTeam || !entity->isAlive() || !entity->takesAreaDamage()) continue;
         if (!hitsAir && (entity->isFlying || entity->jumpingNow)) continue; // jumpingNow: patch 0088
-        if (origin.distanceTo(entity->position) > radius) continue;
+        // Patch 0093 (CR_P0088=areasize): to the body's surface (E22: Sparky's
+        // 1.8 splash on a King 3.17 away).
+        const float reach = radius + (P0088::areaSize() ? CombatEntity::effectiveRadiusOf(*entity) : 0.0f);
+        if (origin.distanceTo(entity->position) > reach) continue;
         entity->takeDamage(dealt);
         board.statsEvents.notifyDamageDealt(
             { attackerId, attackerTeam, attackerCardId, entity->id, entity->cardId, entity->team, dealt, board.currentTick, entity->isTower() });

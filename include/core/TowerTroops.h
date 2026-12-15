@@ -1,4 +1,5 @@
 #pragma once
+#include "P0088.h"
 #include "CardStats.h"
 #include <memory>
 
@@ -78,7 +79,7 @@ inline CardStats towerTroopStats(TowerTroopType type) {
             // Princess Tower's numbers plus its first-hit time.
             stats.hp = CrownTower::PRINCESS_HP; stats.attackRange = 7.5f;
             stats.damage = CrownTower::PRINCESS_DAMAGE; stats.attackCooldown = CrownTower::PRINCESS_COOLDOWN_TICKS;
-            stats.withLoadTicks(CrownTower::PRINCESS_FIRST_HIT_TICKS);
+            stats.withLoadTicks(P0088::princessFirst() ? P0088::PRINCESS_FIRST_HIT_TICKS_0093 : CrownTower::PRINCESS_FIRST_HIT_TICKS);   // patch 0093 princessfirst
             stats.towerProjectileTilesPerTick = CrownTower::PRINCESS_ARROW_TILES_PER_TICK;
             break;
         case TowerTroopType::Cannoneer:
@@ -103,7 +104,7 @@ inline CardStats towerTroopStats(TowerTroopType type) {
         default:
             stats.hp = CrownTower::PRINCESS_HP; stats.attackRange = 7.5f;
             stats.damage = CrownTower::PRINCESS_DAMAGE; stats.attackCooldown = CrownTower::PRINCESS_COOLDOWN_TICKS;
-            stats.withLoadTicks(CrownTower::PRINCESS_FIRST_HIT_TICKS);
+            stats.withLoadTicks(P0088::princessFirst() ? P0088::PRINCESS_FIRST_HIT_TICKS_0093 : CrownTower::PRINCESS_FIRST_HIT_TICKS);   // patch 0093 princessfirst
             stats.towerProjectileTilesPerTick = CrownTower::PRINCESS_ARROW_TILES_PER_TICK;
             break;
     }

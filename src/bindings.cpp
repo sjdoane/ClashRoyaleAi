@@ -680,6 +680,8 @@ PYBIND11_MODULE(clash_royale_env, m) {
         d["cloakboard"] = P0088::cloakBoard(); d["bushboard"] = P0088::bushBoard(); d["bushpop"] = P0088::bushPop(); d["evogb"] = P0088::evoGb();   // patch 0091 (exact names only)
         d["gangair"] = P0088::gangAir(); d["ghostsplash"] = P0088::ghostSplash(); d["ghostcloak"] = P0088::ghostCloak();   // patch 0091 priority 2
         d["egreflect"] = P0088::egReflect(); d["eqbuilding"] = P0088::eqBuilding(); d["skbarrel"] = P0088::skBarrel(); d["kingback"] = P0088::kingBack();   // patch 0092 (exact names only)
+        d["logreal"] = P0088::logReal(); d["areasize"] = P0088::areaSize(); d["balloonfuse"] = P0088::balloonFuse(); d["jumpbridge"] = P0088::jumpBridge(); d["evobarrage"] = P0088::evoBarrage();   // patch 0093 (exact names only)
+        d["princessfirst"] = P0088::princessFirst(); d["towerreach"] = P0088::towerReach(); d["tornadonow"] = P0088::tornadoNow(); d["turretthrow"] = P0088::turretThrow();   // patch 0093 (exact names only)
         return d;
     }, "Patch 0088: the switches this process's engine has latched (read once from CR_P0088).");
 

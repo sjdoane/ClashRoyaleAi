@@ -48,6 +48,16 @@ constexpr float realRow(float y) {
              - (b < 0.0f ? 0.0f : (b > 1.0f ? 1.0f : b));
 }
 
+// Patch 0093: the inverse of realRow (engine y of a real row), piecewise
+// linear through the same rows. Only patch-0093 switches call it.
+constexpr float engineRowOfReal(float r) {
+    if (r <= 13.0f) return r;
+    if (r <= 14.0f) return 13.0f + (r - 13.0f) * 2.0f;
+    if (r <= 17.0f) return r + 1.0f;
+    if (r <= 18.0f) return 18.0f + (r - 17.0f) * 2.0f;
+    return r + 2.0f;
+}
+
 // Which lane a position belongs to: the nearest bridge, the same rule
 // Board::getNextWaypoint uses, so a unit's lane objective and its crossing
 // always agree. Evaluated per call, so nothing extra is carried through a

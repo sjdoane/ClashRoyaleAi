@@ -152,7 +152,10 @@ protected:
         // way across (crforge RouteFollower JUMPING: from the last land node
         // to the first one beyond). CombatEntity::update clears it each tick
         // before it moves, so a unit that stops is no longer jumping.
-        if (P0088::jump() && jumper && moved && overWater(board, position, dest)) jumpingNow = true;
+        // Patch 0093 (CR_P0088=jumpbridge): not on the bridge deck, where it
+        // walks (E14: a Log passed under a Prince crossing on the bridge).
+        if (P0088::jump() && jumper && moved && overWater(board, position, dest)
+            && !(P0088::jumpBridge() && board.isOnBridge(position.x))) jumpingNow = true;
     }
 
     // Patch 0090 walklegs: a further leg in the same tick only within about

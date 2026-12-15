@@ -270,6 +270,66 @@ constexpr int SKB_DEATH_DAMAGE = 163;
 constexpr int SKB_EVO_DEATH_DAMAGE = 192;
 constexpr float SKB_KNOCKBACK = 1.0f;
 
+// Patch 0093 (exact names only, default off; "all" does not enable them).
+// Gaps between the engine and 46 live windows replayed exactly
+// (runs/exact_1128/REPORT.md, runs/sim_0093/REPORT.md).
+//   logreal     The Log (card 33) rolls in REAL rows (ArenaLayout::realRow):
+//               its 1.2-deep body is centred on the cast point (the leading
+//               edge starts 0.6 ahead), the centre travels 10.1 real rows at
+//               0.41 real rows a tick (2.47 s), and every distance along the
+//               roll is in real rows. Off: 10.1 engine rows from the leading
+//               edge at 0.34, so a Log cast at the bridge stops short of the
+//               Princess Tower it really chips for 35 (10 of 10 live casts).
+//   areasize    a death blast (AreaDamageOnDeath: Ice Golem, Golem, Balloon
+//               off balloonfuse, ...) and a unit's splash
+//               (CombatEntity::applySplashDamage) reach a body whose surface
+//               is inside the radius (radius + effectiveRadiusOf), as
+//               AreaSpell already does. Off: centre to centre, so an Ice
+//               Golem dying at a Princess Tower (2.6-2.9 from its centre)
+//               missed it and Sparky's 1.8 splash never reached a King.
+//   balloonfuse the Balloon's death bomb (card 45 and Hero Balloon 181) lands
+//               3.0 s after the death (DelayedAreaDamageOnDeath, fuse 29), 240
+//               in 1.5 (+ the target's body). Live: E24, E25.
+//   jumpbridge  a river jumper (Hog Rider, Prince, Ram...) on the bridge deck
+//               (Board::isOnBridge) is not mid-jump under the jump switch, so
+//               ground spells and ground splash reach it there (E14: a Log
+//               passed under a Prince crossing on the bridge).
+//   evobarrage  the evolved Cannon's barrage (card 129) lands 13 ticks after
+//               the Cannon (live 1.3 s), on an arena-centred layout (4 shells
+//               3 tiles ahead at x 1.1 / 6.0 / 10.9 / 15.9, 5 shells 9 tiles
+//               ahead at x 0.6 / 4.6 / 8.5 / 12.4 / 16.4), and is one volley:
+//               a unit inside several shells is hit once (261, 76 on a Crown
+//               Tower). Off: 9 shells on the spawn tick centred on the Cannon,
+//               each hitting separately (783 on one Hog, live 261).
+//   princessfirst a Princess Tower's first hit after acquiring comes 4 ticks
+//               after (CrownTower::PRINCESS_FIRST_HIT_TICKS 8 off); live first
+//               arrows were +0.65 s late [0.33, 0.80] over 7 windows.
+//   towerreach  a Crown Tower measures its targets in real rows
+//               (ArenaLayout::realRow): acquisition, range and sight. Off: in
+//               engine rows, so it reaches one row less across the river
+//               (E41: real first arrow at y 18.0, sim 19.7).
+//   tornadonow  the Tornado (card 106) starts its drag 1 tick after the cast
+//               (spell delay 8 off): live drags start 0.7-0.8 s sooner (E25,
+//               E37, E45).
+//   turretthrow the Hero Musketeer's Trusty Turret appears 3 ticks after the
+//               ability (10 off): live 0.7 s sooner (E41, E42).
+inline bool logReal() { static const bool b = onExact("logreal"); return b; }
+inline bool areaSize() { static const bool b = onExact("areasize"); return b; }
+inline bool balloonFuse() { static const bool b = onExact("balloonfuse"); return b; }
+inline bool jumpBridge() { static const bool b = onExact("jumpbridge"); return b; }
+inline bool evoBarrage() { static const bool b = onExact("evobarrage"); return b; }
+inline bool princessFirst() { static const bool b = onExact("princessfirst"); return b; }
+inline bool towerReach() { static const bool b = onExact("towerreach"); return b; }
+inline bool tornadoNow() { static const bool b = onExact("tornadonow"); return b; }
+inline bool turretThrow() { static const bool b = onExact("turretthrow"); return b; }
+constexpr float LOG_REAL_SPEED = 0.41f;       // real rows a tick (E20, E36, E40: 10.1 rows in 2.47 s)
+constexpr float LOG_REAL_HALF_DEPTH = 0.6f;   // half the 1.2 body: the centre starts on the cast point
+constexpr int BALLOON_FUSE_TICKS = 29;        // lands 30 ticks after the death
+constexpr int EVO_BARRAGE_DELAY_TICKS = 13;
+constexpr int PRINCESS_FIRST_HIT_TICKS_0093 = 4;
+constexpr int TORNADO_DELAY_TICKS_0093 = 1;
+constexpr int TURRET_THROW_TICKS_0093 = 3;
+
 // Tornado (royalesim area_effect_objects Tornado, status ATTRACT_LAW
 // base_speed): life 1050 ms, every tick a victim in the radius takes an extra
 // step of attract_percentage 360 % of its own base speed toward the centre.
