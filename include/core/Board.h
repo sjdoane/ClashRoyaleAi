@@ -275,7 +275,13 @@ public:
     // Push a point out of a circular obstacle, with a small perpendicular slide
     // so it travels around instead of sticking. Shared by movement and
     // collision resolution.
-    static Vector2D pushAwayFrom(Vector2D pos, const Vector2D& obstacleCenter, float minDist) {
+    // Patch 0092 (CR_P0088=kingback): given the mover's heading, the slide
+    // goes the way the mover is already heading round the obstacle (sign of
+    // heading . (uy, -ux)); a zero tangential component keeps the old
+    // clockwise slide. Without a heading, or with the switch off, unchanged.
+    // Only resolvePositionAgainstBuildings passes one, and only for a King.
+    static Vector2D pushAwayFrom(Vector2D pos, const Vector2D& obstacleCenter, float minDist,
+                                 const Vector2D* heading = nullptr) {
         float dx = pos.x - obstacleCenter.x;
         float dy = pos.y - obstacleCenter.y;
         float dist = std::sqrt(dx * dx + dy * dy);
@@ -291,8 +297,10 @@ public:
                 ux = dx / dist; uy = dy / dist;
             }
             float push = minDist - dist;
-            pos.x += ux * push + uy * 0.05f;
-            pos.y += uy * push - ux * 0.05f;
+            float slide = 0.05f;
+            if (heading && P0088::kingBack() && (heading->x * uy - heading->y * ux) < 0.0f) slide = -0.05f;
+            pos.x += ux * push + uy * slide;
+            pos.y += uy * push - ux * slide;
         }
         return pos;
     }
@@ -317,7 +325,8 @@ public:
     }
 
     Vector2D resolvePositionAgainstBuildings(const Vector2D& pos, int entityId,
-                                             float bodyRadius = Entity::IMPLICIT_TROOP_RADIUS) const {
+                                             float bodyRadius = Entity::IMPLICIT_TROOP_RADIUS,
+                                             const Vector2D* heading = nullptr) const {
         Vector2D resolved = pos;
         // Ascending index order: the pushes compose, so order is part of the
         // answer.
@@ -325,7 +334,11 @@ public:
             const auto& entity = activeEntities[c.index];
             if (entity->id == entityId || !entity->isAlive()) continue;
 
-            resolved = pushAwayFrom(resolved, entity->position, c.radius + bodyRadius);
+            // Patch 0092 kingback: the heading is used against a King Tower
+            // only (the 2.0 body, Tower::getCollisionRadius), the one obstacle
+            // with the board edge behind it.
+            const Vector2D* kingHeading = (heading && entity->isTower() && c.radius > 1.75f) ? heading : nullptr;
+            resolved = pushAwayFrom(resolved, entity->position, c.radius + bodyRadius, kingHeading);
         }
         return resolved;
     }

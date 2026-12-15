@@ -159,6 +159,11 @@ inline void applyCardMetadata(const std::shared_ptr<CombatEntity>& entity, const
     entity->magazineReloadTicks = stats.magazineReloadTicks;
     entity->burstDamageMultiplier = stats.burstDamageMultiplier;
     entity->onDamageTakenEffect = stats.onDamageTaken;
+    entity->popsOnReach = stats.popsOnReach;   // patch 0092 (default false / 0: unchanged)
+    entity->reflectRadius = stats.reflectRadius;
+    entity->reflectDamage = stats.reflectDamage;
+    entity->reflectTowerDamage = stats.reflectTowerDamage;
+    entity->reflectStunTicks = stats.reflectStunTicks;
     entity->healOnHitAmount = stats.healOnHitAmount;
     entity->healOnHitMaxHp = stats.healOnHitMaxHp;
     entity->healOnHitSecondPulseDelayTicks = stats.healOnHitSecondPulseDelayTicks;
@@ -343,6 +348,7 @@ inline void spawnSpell(const CardStats& stats, float x, float y, int team, Board
     // Set after construction for the reason configureRoll gives below: the
     // constructor is shared with call sites that have no card behind them.
     spell->crownTowerDamage = stats.spellCrownTowerDamage;
+    spell->buildingDamage = stats.spellBuildingDamage;   // patch 0092 eqbuilding (-1: unchanged)
     spell->spawnRingRadius = stats.spellSpawnRingRadius;
     spell->thrown = stats.spellProjectileSpeed > 0;
     // Patch 0088 (CR_P0088=tornado): the Tornado drags for its life.

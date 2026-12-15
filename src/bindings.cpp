@@ -679,6 +679,7 @@ PYBIND11_MODULE(clash_royale_env, m) {
         d["hogspeed"] = P0088::hogSpeed(); d["hog_land_scale"] = P0088::hogSpeed() ? P0088::hogLandScale() : 1.0f;
         d["cloakboard"] = P0088::cloakBoard(); d["bushboard"] = P0088::bushBoard(); d["bushpop"] = P0088::bushPop(); d["evogb"] = P0088::evoGb();   // patch 0091 (exact names only)
         d["gangair"] = P0088::gangAir(); d["ghostsplash"] = P0088::ghostSplash(); d["ghostcloak"] = P0088::ghostCloak();   // patch 0091 priority 2
+        d["egreflect"] = P0088::egReflect(); d["eqbuilding"] = P0088::eqBuilding(); d["skbarrel"] = P0088::skBarrel(); d["kingback"] = P0088::kingBack();   // patch 0092 (exact names only)
         return d;
     }, "Patch 0088: the switches this process's engine has latched (read once from CR_P0088).");
 

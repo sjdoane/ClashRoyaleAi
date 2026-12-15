@@ -83,5 +83,6 @@ protected:
         applyOnHitEffects(target);
         // A ground-only building's splash stays on the ground (Bomb Tower).
         applySplashDamage(board, target->position, splashRadius, target->id, id, team, cardId, dealt, targetsAir);
+        reflectHit(board, target, *this); // patch 0092 egreflect (no-op when off)
     }
 };

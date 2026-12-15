@@ -203,6 +203,18 @@ struct CardStats {
     // CombatEntity::dieAfterFirstHit.
     bool dieAfterFirstHit = false;
 
+    // Patch 0092 (P0088.h). skbarrel: dies with no hit on the tick a building
+    // is in reach (CombatEntity::popsOnReach). egreflect: each direct hit
+    // taken from an enemy body within reflectRadius zaps it back
+    // (CombatEntity::reflectHit). eqbuilding: a spell's damage to a building
+    // that is not a Crown Tower (-1 = its ordinary damage).
+    bool popsOnReach = false;
+    float reflectRadius = 0.0f;
+    int reflectDamage = 0;
+    int reflectTowerDamage = 0;
+    int reflectStunTicks = 0;
+    int spellBuildingDamage = -1;
+
     // Deploy anywhere (Miner, Goblin Drill); otherwise troops and buildings
     // stay on their own half.
     bool deployAnywhere = false;
@@ -700,6 +712,22 @@ struct CardStats {
         spellTierManyDamage = many;
         return *this;
     }
+    // Patch 0092 skbarrel: at the hp fraction the effect fires once and the
+    // unit lives on (CombatEntity::update's transform branch).
+    CardStats& withHpThresholdDrop(float atFraction, std::shared_ptr<IDeathEffect> effect) {
+        transformAtHpFraction = atFraction;
+        transformKillsSelf = false;
+        transformLifetimeTicks = 0;
+        transformBecomesStationary = false;
+        transformDeathEffect = std::move(effect);
+        return *this;
+    }
+    CardStats& withPopsOnReach() { popsOnReach = true; return *this; }
+    CardStats& withReflect(float radius, int damage, int towerDamage, int stunTicks) {
+        reflectRadius = radius; reflectDamage = damage; reflectTowerDamage = towerDamage; reflectStunTicks = stunTicks;
+        return *this;
+    }
+    CardStats& withSpellBuildingDamage(int perApplication) { spellBuildingDamage = perApplication; return *this; }
     CardStats& withHpTransformIntoDeath(float atFraction, std::shared_ptr<IDeathEffect> effect) {
         transformAtHpFraction = atFraction;
         transformKillsSelf = true;

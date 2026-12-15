@@ -17,6 +17,7 @@
 #include "MoveSlowOnHit.h"
 #include "CompositeDeathEffect.h"
 #include "PeriodicSpawnEffect.h"
+#include "ContainerDropOnDeath.h"
 #include "CurseOnHit.h"
 #include "AreaBuffOnDeath.h"
 #include "AreaStunEffect.h"
@@ -185,6 +186,38 @@ private:
     static CardStats skeletonBarrelSkeletonStats() {
         return troop(-11, "Skeletons", 0.0f, Archetype::MeleeSquad, 81, SPEED_FAST, 0.5f, 81, 11, 'k')
             .withOffsets({ {-0.4f, 0.0f}, {0.4f, 0.0f} });
+    }
+    // Patch 0092 skbarrel: seven Skeletons on a 1.48 ring (owner's frame, the
+    // first toward the enemy), released when the container lands. Literal
+    // offsets (no sin/cos on the gameplay path).
+    static CardStats skeletonBarrelRingSkeletonStats() {
+        return troop(-11, "Skeletons", 0.0f, Archetype::MeleeSquad, 81, SPEED_FAST, 0.5f, 81, 11, 'k')
+            .withOffsets({ {0.000f, 1.480f}, {1.157f, 0.923f}, {1.443f, -0.329f}, {0.642f, -1.333f},
+                           {-0.642f, -1.333f}, {-1.443f, -0.329f}, {-1.157f, 0.923f} })
+            .withDeployTime(P0088::SKB_SKELETON_DEPLOY_TICKS);
+    }
+    static std::shared_ptr<IDeathEffect> skeletonBarrelContainer(int damage) {
+        return std::make_shared<ContainerDropOnDeath>(P0088::SKB_DEATH_RADIUS, damage,
+            P0088::SKB_CONTAINER_FALL_TICKS - 1, P0088::SKB_KNOCKBACK, 89, "Skeleton Barrel container",
+            std::make_shared<PeriodicSpawnEffect>(skeletonBarrelRingSkeletonStats()));
+    }
+    // With skbarrel off: exactly the old death spawn (offPath). With it on: the
+    // barrel breaks on reaching its target and the container falls; the
+    // Evolution also drops one at 75% hp.
+    static CardStats& skeletonBarrelDeath(CardStats& s, std::shared_ptr<IDeathEffect> offPath,
+                                          int damage, bool dropAt75) {
+        if (!P0088::skBarrel()) return s.withDeathEffect(std::move(offPath));
+        s.withPopsOnReach().withDeathEffect(skeletonBarrelContainer(damage));
+        if (dropAt75) s.withHpThresholdDrop(0.75f, skeletonBarrelContainer(damage));
+        return s;
+    }
+    // Patch 0092 egreflect: the published reflect replaces the periodic area
+    // stun that stood in for it. Off: exactly the old periodic stun.
+    static CardStats& electroGiantShock(CardStats& s) {
+        if (P0088::egReflect())
+            return s.withReflect(P0088::EG_REFLECT_RADIUS, P0088::EG_REFLECT_DAMAGE,
+                                 P0088::EG_REFLECT_TOWER_DAMAGE, P0088::EG_REFLECT_STUN_TICKS);
+        return s.withPeriodicEffect(50, std::make_shared<AreaStunEffect>(2.5f, 5));
     }
     // The death spawn is one Bat, not three.
     static CardStats nightWitchBatStats() {
@@ -1009,10 +1042,9 @@ private:
             .withDieAfterFirstHit().withSightRange(7.0f) /* audit 0003: wiki Wall Breakers, level 11 */);
         // Damage 184: the official 26 Aug 2026 notes (163 -> 184); the wiki
         // still lists 163.
-        add(troop(84, "Electro Giant", 7.0f, Archetype::MeleeBuildingTargeter, 3952, SPEED_SLOW, 1.2f, 184, 18, '|')
+        add(electroGiantShock(troop(84, "Electro Giant", 7.0f, Archetype::MeleeBuildingTargeter, 3952, SPEED_SLOW, 1.2f, 184, 18, '|')
             .withSightRange(7.5f)   /* published ElectroGiant SightRange 7500 (patch 0045) */
-            .withSplash(1.5f)
-            .withPeriodicEffect(50, std::make_shared<AreaStunEffect>(2.5f, 5)) /* audit 0003: wiki Electro Giant, level 11 */);
+            .withSplash(1.5f)) /* audit 0003: wiki Electro Giant, level 11; patch 0092 egreflect */);
         // Patch 0091 bushpop: Range 1600 (royalesim); it never hits (CombatEntity).
         add(troop(85, "Suspicious Bush", 2.0f, Archetype::MeleeBuildingTargeter, 81, SPEED_MEDIUM,
                   P0088::bushPop() ? P0088::BUSH_RANGE : 0.5f, 256, 14, '}')
@@ -1033,9 +1065,10 @@ private:
         add(troop(88, "Goblin Giant", 6.0f, Archetype::MeleeBuildingTargeter, 3110, SPEED_MEDIUM, 1.2f, 176, 15, '`')
             .withAttachedSecondaryUnit(goblinGiantSpearGoblinsStats(), true).withSightRange(7.5f)); // carried Spear Goblins, independently targeting
         // Skeleton Barrel releases 2 Skeletons on death.
-        add(troop(89, "Skeleton Barrel", 3.0f, Archetype::MeleeBuildingTargeter, 532, SPEED_FAST, 0.35f, 81, 10, ',')
-            .withFlying()
-            .withDeathEffect(std::make_shared<SpawnOnDeath>(skeletonBarrelSkeletonStats())).withSightRange(7.7f) /* audit 0003: wiki Skeleton Barrel, level 11 */);
+        add(skeletonBarrelDeath(troop(89, "Skeleton Barrel", 3.0f, Archetype::MeleeBuildingTargeter, 532, SPEED_FAST, 0.35f, 81, 10, ',')
+            .withFlying(),
+            std::make_shared<SpawnOnDeath>(skeletonBarrelSkeletonStats()), P0088::SKB_DEATH_DAMAGE, false)
+            .withSightRange(7.7f) /* audit 0003: wiki Skeleton Barrel, level 11; patch 0092 skbarrel */);
         // The split chain: Golem -> 2 Golemites (each -> 2 Blobs), with elixir
         // to the opponent at each tier (see elixirGolemiteStats,
         // elixirBlobStats).
@@ -1121,7 +1154,8 @@ private:
         // Earthquake: ground-only damage over time with the 50% movement slow.
         // The real 3.5x damage against buildings is not modelled.
         add(spell(103, "Earthquake", 3.0f, 3.5f, 84, 8, '%').withRepeats(3, 10).withGroundOnly()
-            .withSpellOnHit(std::make_shared<FreezeOnHit>(30, 0.5f)).withCrownTowerDamage(53) /* audit 0003: wiki Earthquake, level 11 */);
+            .withSpellOnHit(std::make_shared<FreezeOnHit>(30, 0.5f)).withCrownTowerDamage(53)
+            .withSpellBuildingDamage(P0088::eqBuilding() ? P0088::EQ_BUILDING_DAMAGE : -1) /* audit 0003: wiki Earthquake, level 11; patch 0092 eqbuilding (-1 = the old rule) */);
         // Void: three damage tiers, once per wave. Official balance notes,
         // 4 Aug 2026 rework: 5 elixir, 696 per hit on 1 target, 294 on 2-4,
         // 153 on 5+; Crown Tower 97 / 51 / 35 (one value here: the 1-target
@@ -1428,14 +1462,16 @@ private:
         // Skeleton Barrel: +25% hp (665). The real card drops 7 skeletons at
         // 75% hp and again on death; only the death drop is modelled, with 7.
         addEvolution(134,
-            troop(89, "Skeleton Barrel", 3.0f, Archetype::MeleeBuildingTargeter, 532, SPEED_FAST, 0.35f, 81, 10, ',')
-                .withFlying()
-                .withDeathEffect(std::make_shared<SpawnOnDeath>(skeletonBarrelSkeletonStats())).withSightRange(7.7f) /* audit 0003: wiki Skeleton Barrel, level 11 */,
-            troop(89, "Skeleton Barrel", 3.0f, Archetype::MeleeBuildingTargeter, 665, SPEED_FAST, 0.35f, 81, 10, ',')
-                .withFlying()
-                .withDeathEffect(std::make_shared<SpawnOnDeath>(skeletonBarrelSkeletonStats().withOffsets({
+            skeletonBarrelDeath(troop(89, "Skeleton Barrel", 3.0f, Archetype::MeleeBuildingTargeter, 532, SPEED_FAST, 0.35f, 81, 10, ',')
+                .withFlying(),
+                std::make_shared<SpawnOnDeath>(skeletonBarrelSkeletonStats()), P0088::SKB_DEATH_DAMAGE, false)
+                .withSightRange(7.7f) /* audit 0003: wiki Skeleton Barrel, level 11; patch 0092 skbarrel */,
+            skeletonBarrelDeath(troop(89, "Skeleton Barrel", 3.0f, Archetype::MeleeBuildingTargeter, 665, SPEED_FAST, 0.35f, 81, 10, ',')
+                .withFlying(),
+                std::make_shared<SpawnOnDeath>(skeletonBarrelSkeletonStats().withOffsets({
                     {-0.6f,0.0f},{0.6f,0.0f},{-0.3f,0.3f},{0.3f,0.3f},{-0.3f,-0.3f},{0.3f,-0.3f},{0.0f,0.0f}
-                }))).withSightRange(7.7f) /* audit 0003: wiki Skeleton Barrel, level 11 */,
+                })), P0088::SKB_EVO_DEATH_DAMAGE, true)
+                .withSightRange(7.7f) /* audit 0003: wiki Skeleton Barrel, level 11; patch 0092 skbarrel */,
             2, 1);
 
         // Knight: the real shield (60% less damage while approaching) is a flat
@@ -1826,14 +1862,12 @@ private:
         // within 6 tiles loses one level, permanently and cumulatively, down
         // to level 1. Crown Towers are exempt; no damage.
         addEvolution(179,
-            troop(84, "Electro Giant", 7.0f, Archetype::MeleeBuildingTargeter, 3952, SPEED_SLOW, 1.2f, 184, 18, '|')
+            electroGiantShock(troop(84, "Electro Giant", 7.0f, Archetype::MeleeBuildingTargeter, 3952, SPEED_SLOW, 1.2f, 184, 18, '|')
             .withSightRange(7.5f)   /* published ElectroGiant SightRange 7500 (patch 0045) */
-                .withSplash(1.5f)
-                .withPeriodicEffect(50, std::make_shared<AreaStunEffect>(2.5f, 5)),
-            troop(84, "Electro Giant", 7.0f, Archetype::MeleeBuildingTargeter, 3952, SPEED_SLOW, 1.2f, 184, 18, '|')
+                .withSplash(1.5f)),
+            electroGiantShock(troop(84, "Electro Giant", 7.0f, Archetype::MeleeBuildingTargeter, 3952, SPEED_SLOW, 1.2f, 184, 18, '|')
             .withSightRange(7.5f)   /* published ElectroGiant SightRange 7500 (patch 0045) */
-                .withSplash(1.5f)
-                .withPeriodicEffect(50, std::make_shared<AreaStunEffect>(2.5f, 5))
+                .withSplash(1.5f))
                 .withSelfPeriodicEffect(25, 60, std::make_shared<LevelDamperEffect>(6.0f)),
             1, 1);
 

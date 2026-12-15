@@ -71,6 +71,12 @@ public:
     // CardFactories::spawnSpell, like configureRoll.
     int crownTowerDamage = -1;
 
+    // Patch 0092 eqbuilding (default off): damage one application deals to a
+    // building that is not a Crown Tower (CardStats::spellBuildingDamage;
+    // Earthquake: 287). -1 keeps the troop damage. Only set by the registry
+    // when the switch is on, so the off path never reads it.
+    int buildingDamage = -1;
+
     // Card level (CardLevels.h): the damage of every application and the
     // published crown-tower figure. Bodies the spell spawns (Graveyard) are
     // scaled on their own as they enter play.
@@ -80,6 +86,7 @@ public:
         tierFewDamage = CardLevels::scale(tierFewDamage, level);
         tierManyDamage = CardLevels::scale(tierManyDamage, level);
         crownTowerDamage = CardLevels::scale(crownTowerDamage, level);
+        buildingDamage = CardLevels::scale(buildingDamage, level);
     }
 
     // With a ring (Graveyard: 3.3 tiles), application k spawns at the k-th of
@@ -237,6 +244,7 @@ public:
             // Tower damage: the card's own Crown Tower value where it has one,
             // else scaled by spellTowerDamageMultiplier.
             int dealt = entity->isTower() ? towerDamage(effectiveDamage) : effectiveDamage;
+            if (buildingDamage >= 0 && entity->isBuilding() && !entity->isTower()) dealt = buildingDamage;
             entity->takeDamage(dealt);
             if (knockback != 0.0f && attractTicksLeft <= 0) {
                 if (knockback > 0.0f) {

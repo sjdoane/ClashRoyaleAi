@@ -141,7 +141,13 @@ protected:
             budget -= step / currentSpeed;
         }
         // Flying troops pass over building footprints.
-        if (moved) position = isFlying ? at : board.resolvePositionAgainstBuildings(at, id, bodyRadius);
+        if (moved) {
+            // Patch 0092 (CR_P0088=kingback): pass this tick's heading so the
+            // slide round a building follows it (Board::pushAwayFrom).
+            const Vector2D heading{ at.x - position.x, at.y - position.y };
+            position = isFlying ? at : board.resolvePositionAgainstBuildings(at, id, bodyRadius,
+                                                                             P0088::kingBack() ? &heading : nullptr);
+        }
         // Patch 0088 (CR_P0088=jump): in the air while over the water on its
         // way across (crforge RouteFollower JUMPING: from the last land node
         // to the first one beyond). CombatEntity::update clears it each tick

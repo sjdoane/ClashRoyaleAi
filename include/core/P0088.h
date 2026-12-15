@@ -213,6 +213,63 @@ constexpr int GHOST_RECLOAK_TICKS = 23;
 inline int ghostRevealTicks() { return ghostCloak() ? GHOST_RECLOAK_TICKS : 18; }
 inline float ghostSplashRadius() { return ghostSplash() ? GHOST_SPLASH : 0.0f; }
 
+// Patch 0092 (exact names only, default off; "all" does not enable them).
+// Defensive answers people punish live that the engine let go (runs/sim_0092).
+//   egreflect   the Electro Giant (card 84, both forms of 179) reflects: each
+//               direct hit it takes (a melee swing, a building's shot, a
+//               projectile arriving) from an enemy whose body is within 2.0
+//               tiles of its centre zaps that attacker for 192 (97 on a Crown
+//               Tower) and stuns it 0.5 s (ZapFreeze). A stunned Electro
+//               Giant does not reflect. It replaces the engine's stand-in,
+//               a 2.5-tile area stun every 5 s with no damage (patch 0048
+//               "not modelled"). Sources: data/wiki Electro_Giant (level 11
+//               reflect 192, Crown Tower 97, radius 2, 0.5 s stun); release
+//               15.535.13 ElectroGiant buff ZapFreeze 500 ms. Splash hits,
+//               spells (the real one zaps the caster's King Tower when it is
+//               in the radius) and jump landings do not reflect here.
+//   eqbuilding  Earthquake (card 103) deals 287 a wave to a building that is
+//               not a Crown Tower (data/wiki Earthquake level 11: troops 84,
+//               Crown Towers 53, buildings 287, x3; cr-api-data buff
+//               Earthquake building_damage_percent 350, the only card with
+//               one). Troops 84 and towers 53 unchanged.
+//   skbarrel    the Skeleton Barrel (card 89, both forms of 134) is a
+//               kamikaze: on the tick a building is in reach it dies with no
+//               hit. Its death (reach or shot down) drops a container that
+//               lands 0.6 s later for 163 in a 2.0 radius with a 1.0
+//               knockback and lets out 7 Skeletons on a 1.48 ring that deploy
+//               0.5 s after the landing (cr-api-data SkeletonBalloon kamikaze,
+//               SkeletonContainer deploy 600, death_damage_radius 2000,
+//               death_spawn_count 7 at radius 1480, deploy 500; death damage
+//               163 at level 11 from release 15.535.13 as patch 0048 lists
+//               it, the wiki table says 145). The Evolution
+//               (665 hp) drops one container at 75 % hp and another on
+//               death, 192 each (data/wiki Skeleton Barrel Evolution).
+//               Off: the barrel swings for 81 and drops 2 (plain) or 7
+//               (evolved, on death only) Skeletons at once.
+//   kingback    the sideways slide that walks a body round a building or a
+//               tower (Board::pushAwayFrom, 0.05 a push) goes the way the body
+//               is heading, not always clockwise. Off, a wide body behind its
+//               own King Tower (team 1 x 7-8 at the back row, team 0 x 9-10)
+//               was slid against the board edge as fast as it walked and
+//               never moved again (runs/sim_0092: Sparky, Giant, Electro
+//               Giant, Royal Giant, Golem).
+inline bool egReflect() { static const bool b = onExact("egreflect"); return b; }
+inline bool eqBuilding() { static const bool b = onExact("eqbuilding"); return b; }
+inline bool skBarrel() { static const bool b = onExact("skbarrel"); return b; }
+inline bool kingBack() { static const bool b = onExact("kingback"); return b; }
+constexpr float EG_REFLECT_RADIUS = 2.0f;
+constexpr int EG_REFLECT_DAMAGE = 192;
+constexpr int EG_REFLECT_TOWER_DAMAGE = 97;
+constexpr int EG_REFLECT_STUN_TICKS = 5;
+constexpr int EQ_BUILDING_DAMAGE = 287;
+constexpr int SKB_CONTAINER_FALL_TICKS = 6;
+constexpr int SKB_SKELETON_DEPLOY_TICKS = 5;
+constexpr float SKB_DEATH_RADIUS = 2.0f;
+constexpr float SKB_RING = 1.48f;
+constexpr int SKB_DEATH_DAMAGE = 163;
+constexpr int SKB_EVO_DEATH_DAMAGE = 192;
+constexpr float SKB_KNOCKBACK = 1.0f;
+
 // Tornado (royalesim area_effect_objects Tornado, status ATTRACT_LAW
 // base_speed): life 1050 ms, every tick a victim in the radius takes an extra
 // step of attract_percentage 360 % of its own base speed toward the centre.

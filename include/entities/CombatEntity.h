@@ -452,6 +452,8 @@ public:
     // A separate slot from `deathEffect`: a hit that kills outright, skipping
     // the threshold, must not spawn the transformed form.
     std::shared_ptr<IDeathEffect> transformDeathEffect;
+    // Patch 0092 (skbarrel / egreflect, default off): pop on reach; Electro Giant reflect.
+    bool popsOnReach = false; float reflectRadius = 0.0f; int reflectDamage = 0, reflectTowerDamage = 0, reflectStunTicks = 0;
 
     // Periodic jump (Mega Knight): a ground target between jumpMinRange and
     // jumpMaxRange is closed on instantly with a boosted, splashing hit.
@@ -848,6 +850,7 @@ public:
             }
             transformTicksRemaining = transformLifetimeTicks;
             if (transformBecomesStationary) applyFreeze(transformLifetimeTicks, 0.0f);
+            if (transformDeathEffect) transformDeathEffect->apply(board, position, team);
         }
         if (hasTransformed && transformLifetimeTicks > 0) {
             transformTicksRemaining--;
@@ -1025,7 +1028,8 @@ public:
             // Patch 0091 bushpop (P0088.h): the Suspicious Bush deals no damage;
             // it dies on the tick it comes into reach (Kamikaze, no wind-up),
             // and its death effect lets the Bush Goblins out.
-            if (P0088::bushPop() && cardId == P0088::SUSPICIOUS_BUSH_CARD_ID
+            if (((P0088::bushPop() && cardId == P0088::SUSPICIOUS_BUSH_CARD_ID)
+                 || (popsOnReach && P0088::skBarrel()))
                 && dist <= effectiveAttackRange && !jumpLock && !stunned) {
                 hp = 0;
                 clampPosition(board);
@@ -1216,6 +1220,29 @@ public:
     static float effectiveRadiusOf(const Entity& e) {
         const float r = e.getCollisionRadius();
         return (r > 0.0f) ? r : e.bodyRadius;
+    }
+
+    // Patch 0092 egreflect (default off). A full stop is a stun (factor 0).
+    bool stunnedNow() const {
+        for (const auto& s : freezeSlots) if (s.ticks > 0 && s.factor <= 0.0f) return true;
+        return false;
+    }
+    // The Electro Giant's reflect: an enemy whose direct hit lands on a
+    // reflecting unit while it is within reflectRadius of that unit's centre
+    // (plus its own body) takes reflectDamage (reflectTowerDamage if it is a
+    // Crown Tower) and a full stop of reflectStunTicks. Not while the
+    // reflecting unit is stunned or already dead. Called after the hit.
+    static void reflectHit(Board& board, const std::shared_ptr<Entity>& victim, Entity& attacker) {
+        if (!P0088::egReflect() || !victim) return;
+        auto v = std::dynamic_pointer_cast<CombatEntity>(victim);
+        if (!v || v->reflectDamage <= 0 || v->hp <= 0 || v->stunnedNow()) return;
+        if (!attacker.isAlive() || attacker.team == v->team) return;
+        if (v->position.distanceTo(attacker.position) > v->reflectRadius + effectiveRadiusOf(attacker)) return;
+        const int dmg = attacker.isTower() ? v->reflectTowerDamage : v->reflectDamage;
+        attacker.takeDamage(dmg);
+        board.statsEvents.notifyDamageDealt(
+            { v->id, v->team, v->cardId, attacker.id, attacker.cardId, attacker.team, dmg, board.currentTick, attacker.isTower() });
+        if (auto* ce = dynamic_cast<CombatEntity*>(&attacker)) ce->applyFreeze(v->reflectStunTicks, 0.0f);
     }
 
 protected:

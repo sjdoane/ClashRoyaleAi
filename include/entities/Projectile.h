@@ -176,5 +176,15 @@ private:
             applySplashDamage(board, t->position, splashRadius, t->id, attackerId, team, attackerCardId, damage,
                 true, splashAppliesOnHit ? &onHitEffects : nullptr);
         }
+        // Patch 0092 egreflect (default off): a shot that lands on a
+        // reflecting unit reflects onto the shooter if it stands in reach.
+        if (P0088::egReflect()) {
+            auto v = std::dynamic_pointer_cast<CombatEntity>(t);
+            if (v && v->reflectDamage > 0) {
+                for (const auto& e : board.getEntities()) {
+                    if (e->id == attackerId) { CombatEntity::reflectHit(board, t, *e); break; }
+                }
+            }
+        }
     }
 };
